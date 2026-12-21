@@ -1,0 +1,29 @@
+# Builds and tests every change before it can reach main.
+name: Build and test
+
+on:
+  push:
+    branches: [snapshot]
+  pull_request:
+    branches: [snapshot, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        run: dotnet build DebloatManager.sln -c Release
+      - name: Test
+        run: dotnet test DebloatManager.sln -c Release --no-build
