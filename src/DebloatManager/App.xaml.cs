@@ -12,11 +12,19 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        var log = new FileLogService();
         DispatcherUnhandledException += (_, args) =>
         {
-            new FileLogService().Append($"Unexpected error: {args.Exception}");
+            log.Append($"Unexpected error: {args.Exception}");
             MessageBox.Show(args.Exception.Message, "DebloatManager error", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => log.Append($"Fatal error: {args.ExceptionObject}");
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            log.Append($"Unobserved task error: {args.Exception}");
+            args.SetObserved();
         };
 
         // Replaces the Windows accent color so every control stays gray.
