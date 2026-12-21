@@ -119,13 +119,24 @@ public static class LeftoverCleaner
 
         foreach (var entry in entries)
         {
-            var attributes = File.GetAttributes(entry);
+            FileAttributes attributes;
+            try
+            {
+                attributes = File.GetAttributes(entry);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add(ex.Message);
+                remaining++;
+                continue;
+            }
+
             var isDirectory = attributes.HasFlag(FileAttributes.Directory);
 
             if (isDirectory && !attributes.HasFlag(FileAttributes.ReparsePoint))
             {
                 remaining += DeleteContents(entry, errors);
-                if (Directory.GetFileSystemEntries(entry).Length > 0) continue;
+                if (HasEntries(entry)) continue;
             }
 
             var deleted = TryRun(() =>
@@ -139,6 +150,18 @@ public static class LeftoverCleaner
         }
 
         return remaining;
+    }
+
+    private static bool HasEntries(string folder)
+    {
+        try
+        {
+            return Directory.GetFileSystemEntries(folder).Length > 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     private static bool TryRun(Action action, List<string> errors)

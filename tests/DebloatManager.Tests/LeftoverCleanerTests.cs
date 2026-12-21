@@ -1,3 +1,4 @@
+using System.IO;
 using DebloatManager.Services;
 using Xunit;
 
@@ -53,5 +54,43 @@ public class LeftoverCleanerTests
     public void SimilarlyNamedFolderDoesNotBlockDeletion()
     {
         Assert.True(LeftoverCleaner.IsSafeToDelete(@"C:\Program Files\Foo", Roots, new[] { @"C:\Program Files\FooBar" }));
+    }
+
+    [Fact]
+    public async Task FolderIsDeletedCompletely()
+    {
+        var folder = Directory.CreateTempSubdirectory("debloat-tests-").FullName;
+        var nested = Directory.CreateDirectory(Path.Combine(folder, "nested")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(nested, "file.txt"), "data");
+
+        var result = await LeftoverCleaner.DeleteFolderAsync(folder);
+
+        Assert.True(result.Success);
+        Assert.False(Directory.Exists(folder));
+    }
+
+    [Fact]
+    public async Task LockedFilesAreReportedInsteadOfThrown()
+    {
+        var folder = Directory.CreateTempSubdirectory("debloat-tests-").FullName;
+        try
+        {
+            var lockedPath = Path.Combine(folder, "locked.bin");
+            await File.WriteAllTextAsync(lockedPath, "data");
+
+            FolderDeleteResult result;
+            using (new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                result = await LeftoverCleaner.DeleteFolderAsync(folder);
+            }
+
+            Assert.False(result.Success);
+            Assert.True(result.RemainingItems > 0);
+            Assert.False(string.IsNullOrWhiteSpace(result.FirstError));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }
