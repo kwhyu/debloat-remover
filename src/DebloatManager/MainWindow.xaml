@@ -37,6 +37,8 @@
             <ui:Button DockPanel.Dock="Right" Content="Log" Command="{Binding OpenLogFolderCommand}" Margin="8,0,0,0" />
             <ui:Button DockPanel.Dock="Right" Content="Restore point" Command="{Binding CreateRestorePointCommand}" Margin="8,0,0,0" />
             <ui:Button DockPanel.Dock="Right" Content="Rescan" Command="{Binding ScanCommand}" />
+            <ui:Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelScanCommand}" Margin="8,0,0,0"
+                       Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
         </DockPanel>
 
         <ProgressBar Grid.Row="2" IsIndeterminate="True" Height="3" MinHeight="3"
