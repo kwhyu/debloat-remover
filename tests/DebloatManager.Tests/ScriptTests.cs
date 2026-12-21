@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using DebloatManager.Services;
 using Xunit;
@@ -52,6 +53,26 @@ public class ScriptTests
     {
         var result = await PowerShellRunner.RunAsync("ConvertTo-Json -InputObject @([PSCustomObject]@{ A = 1 }) -Compress");
         Assert.Equal("[{\"A\":1}]", result.Output);
+    }
+
+    [Fact]
+    public async Task LongRunningScriptsStopAtTheTimeout()
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var result = await PowerShellRunner.RunAsync("Start-Sleep -Seconds 60", TimeSpan.FromSeconds(2));
+
+        Assert.False(result.Success);
+        Assert.Contains("was stopped", result.Error);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), $"Took {stopwatch.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task CancellationStopsTheScript()
+    {
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => PowerShellRunner.RunAsync("Start-Sleep -Seconds 60", cancellationToken: cancellation.Token));
     }
 
     [Fact]

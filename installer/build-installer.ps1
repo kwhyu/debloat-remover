@@ -1,4 +1,8 @@
 # Builds publish\DebloatManagerSetup.msi and its SHA-256 checksum file.
+param(
+    [string]$SignCertificatePath,
+    [string]$SignCertificatePassword
+)
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -33,12 +37,26 @@ function New-GrayBitmap([string]$path, [int]$width, [int]$height) {
     $bitmap.Dispose()
 }
 
+function Find-SignTool {
+    $command = Get-Command signtool.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+
+    $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+    if (-not (Test-Path $kits)) { return $null }
+
+    return Get-ChildItem -Path $kits -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match "\\x64\\" } |
+        Sort-Object FullName -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+}
+
 [xml]$projectXml = Get-Content -Path $project
 $version = $projectXml.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 
 Write-Host "Publishing DebloatManager $version..."
 dotnet publish $project -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $publishDir
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:PublishReadyToRun=true -p:EnableCompressionInSingleFile=true -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
 if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
@@ -69,6 +87,18 @@ finally {
 
 $portablePath = Join-Path $root "publish\DebloatManager.exe"
 Copy-Item -Path (Join-Path $publishDir "DebloatManager.exe") -Destination $portablePath -Force
+
+# Sign before hashing, so the checksum matches the signed files.
+if ($SignCertificatePath) {
+    $signTool = Find-SignTool
+    if (-not $signTool) { throw "signtool.exe was not found. Install the Windows SDK signing tools." }
+
+    foreach ($file in $msiPath, $portablePath) {
+        Write-Host "Signing $(Split-Path -Leaf $file)..."
+        & $signTool sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $SignCertificatePath /p $SignCertificatePassword $file
+        if ($LASTEXITCODE -ne 0) { throw "Signing failed for $file (exit code $LASTEXITCODE)." }
+    }
+}
 
 foreach ($file in $msiPath, $portablePath) {
     $hash = (Get-FileHash -Path $file -Algorithm SHA256).Hash

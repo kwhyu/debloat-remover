@@ -49,14 +49,14 @@ public sealed class AppScannerService
         return $"$names = @({names})\n{ServicesScriptBody}";
     }
 
-    public async Task<List<AppItem>> ScanAllAsync(IProgress<string>? progress = null)
+    public async Task<List<AppItem>> ScanAllAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
         var items = new List<AppItem>();
 
-        await RunStepAsync("Store apps", items, progress, ScanStoreAppsAsync);
-        await RunStepAsync("programs", items, progress, () => Task.Run(ScanPrograms));
-        await RunStepAsync("Windows features", items, progress, ScanFeaturesAsync);
-        await RunStepAsync("services", items, progress, ScanServicesAsync);
+        await RunStepAsync("Store apps", items, progress, () => ScanStoreAppsAsync(cancellationToken));
+        await RunStepAsync("programs", items, progress, () => Task.Run(ScanPrograms, cancellationToken));
+        await RunStepAsync("Windows features", items, progress, () => ScanFeaturesAsync(cancellationToken));
+        await RunStepAsync("services", items, progress, () => ScanServicesAsync(cancellationToken));
 
         return items;
     }
@@ -167,21 +167,25 @@ public sealed class AppScannerService
             items.AddRange(found);
             progress?.Report($"Found {found.Count} {label}.");
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             progress?.Report($"Could not scan {label}: {ex.Message}");
         }
     }
 
-    private static async Task<List<AppItem>> ScanStoreAppsAsync()
+    private static async Task<List<AppItem>> ScanStoreAppsAsync(CancellationToken cancellationToken)
     {
-        var output = await RunForOutputAsync(StoreAppsScript);
+        var output = await RunForOutputAsync(StoreAppsScript, cancellationToken);
         return BuildStoreApps(JsonSerializer.Deserialize<List<StoreAppRecord>>(output, JsonOptions) ?? new());
     }
 
-    private static async Task<List<AppItem>> ScanFeaturesAsync()
+    private static async Task<List<AppItem>> ScanFeaturesAsync(CancellationToken cancellationToken)
     {
-        var output = await RunForOutputAsync(FeaturesScript);
+        var output = await RunForOutputAsync(FeaturesScript, cancellationToken);
         var enabled = JsonSerializer.Deserialize<List<string>>(output, JsonOptions) ?? new();
 
         return enabled
@@ -190,9 +194,9 @@ public sealed class AppScannerService
             .ToList();
     }
 
-    private static async Task<List<AppItem>> ScanServicesAsync()
+    private static async Task<List<AppItem>> ScanServicesAsync(CancellationToken cancellationToken)
     {
-        var output = await RunForOutputAsync(ServicesScript());
+        var output = await RunForOutputAsync(ServicesScript(), cancellationToken);
         var services = JsonSerializer.Deserialize<List<ServiceRecord>>(output, JsonOptions) ?? new();
 
         return services
@@ -220,9 +224,9 @@ public sealed class AppScannerService
         Status = status
     };
 
-    private static async Task<string> RunForOutputAsync(string script)
+    private static async Task<string> RunForOutputAsync(string script, CancellationToken cancellationToken)
     {
-        var result = await PowerShellRunner.RunAsync(script);
+        var result = await PowerShellRunner.RunAsync(script, cancellationToken: cancellationToken);
         if (!result.Success) throw new InvalidOperationException(result.FailureText("PowerShell reported an error."));
 
         var lastLine = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();

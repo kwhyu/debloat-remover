@@ -16,6 +16,8 @@ public partial class MainViewModel : ObservableObject
     private readonly FileLogService log = new();
     private readonly IDialogService dialogs;
 
+    private CancellationTokenSource? scanCancellation;
+
     public ObservableCollection<AppItem> Apps { get; } = new();
     public ICollectionView AppsView { get; }
 
@@ -37,6 +39,10 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ScanCommand), nameof(RemoveSelectedCommand), nameof(CreateRestorePointCommand), nameof(SelectRecommendedCommand), nameof(ClearSelectionCommand))]
     private bool isBusy;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelScanCommand))]
+    private bool isScanning;
 
     [ObservableProperty]
     private string statusMessage = "Ready.";
@@ -93,23 +99,19 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAct))]
     private async Task ScanAsync()
     {
+        scanCancellation = new CancellationTokenSource();
         IsBusy = true;
-        foreach (var item in Apps) item.PropertyChanged -= OnItemChanged;
-        Apps.Clear();
-        SelectedItem = null;
-        SelectedCount = 0;
+        IsScanning = true;
 
         try
         {
-            var results = await scannerService.ScanAllAsync(new Progress<string>(Report));
-            foreach (var item in results.OrderBy(i => i.Risk).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
-            {
-                item.PropertyChanged += OnItemChanged;
-                Apps.Add(item);
-            }
-
-            RefreshView();
+            var results = await scannerService.ScanAllAsync(new Progress<string>(Report), scanCancellation.Token);
+            ReplaceItems(results);
             Report($"Scan complete. {Apps.Count} items found.");
+        }
+        catch (OperationCanceledException)
+        {
+            Report("Scan cancelled.");
         }
         catch (Exception ex)
         {
@@ -117,9 +119,33 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
+            scanCancellation.Dispose();
+            scanCancellation = null;
+            IsScanning = false;
             IsBusy = false;
         }
     }
+
+    private void ReplaceItems(List<AppItem> results)
+    {
+        foreach (var item in Apps) item.PropertyChanged -= OnItemChanged;
+        Apps.Clear();
+        SelectedItem = null;
+        SelectedCount = 0;
+
+        foreach (var item in results.OrderBy(i => i.Risk).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            item.PropertyChanged += OnItemChanged;
+            Apps.Add(item);
+        }
+
+        RefreshView();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCancelScan))]
+    private void CancelScan() => scanCancellation?.Cancel();
+
+    private bool CanCancelScan() => IsScanning;
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
     {

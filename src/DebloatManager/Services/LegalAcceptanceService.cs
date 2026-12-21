@@ -23,7 +23,14 @@ public static class LegalAcceptanceService
 
     public static void RecordAcceptance()
     {
-        Directory.CreateDirectory(AppPaths.DataDirectory);
-        File.WriteAllText(AcceptanceFile, CurrentVersion);
+        try
+        {
+            Directory.CreateDirectory(AppPaths.DataDirectory);
+            File.WriteAllText(AcceptanceFile, CurrentVersion);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The acceptance prompt is shown again on the next start if this fails.
+        }
     }
 }

@@ -26,21 +26,26 @@
         <ui:TitleBar Grid.Row="0" Title="DebloatManager" />
 
         <DockPanel Grid.Row="1" Margin="12,4,12,10" LastChildFill="False">
-            <ui:TextBox Width="280" PlaceholderText="Search name or publisher"
+            <ui:TextBox Width="280" PlaceholderText="Search name or publisher" AutomationProperties.Name="Search"
                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
-            <ComboBox Width="150" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding SelectedTypeFilter}" Margin="0,0,8,0" />
-            <ComboBox Width="120" ItemsSource="{Binding RiskFilters}" SelectedItem="{Binding SelectedRiskFilter}" />
+            <ComboBox Width="150" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding SelectedTypeFilter}"
+                      AutomationProperties.Name="Type filter" Margin="0,0,8,0" />
+            <ComboBox Width="120" ItemsSource="{Binding RiskFilters}" SelectedItem="{Binding SelectedRiskFilter}"
+                      AutomationProperties.Name="Risk filter" />
 
             <ui:Button DockPanel.Dock="Right" Content="Legal" Command="{Binding ShowLegalCommand}" Margin="8,0,0,0" />
             <ui:Button DockPanel.Dock="Right" Content="Log" Command="{Binding OpenLogFolderCommand}" Margin="8,0,0,0" />
             <ui:Button DockPanel.Dock="Right" Content="Restore point" Command="{Binding CreateRestorePointCommand}" Margin="8,0,0,0" />
             <ui:Button DockPanel.Dock="Right" Content="Rescan" Command="{Binding ScanCommand}" />
+            <ui:Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelScanCommand}" Margin="8,0,0,0"
+                       Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
         </DockPanel>
 
         <ProgressBar Grid.Row="2" IsIndeterminate="True" Height="3" MinHeight="3"
                      Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
 
         <DataGrid Grid.Row="3" ItemsSource="{Binding AppsView}" SelectedItem="{Binding SelectedItem}"
+                  AutomationProperties.Name="Applications"
                   AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
                   CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
                   GridLinesVisibility="None" HeadersVisibility="Column" RowHeight="32"
@@ -54,7 +59,8 @@
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEnabled="{Binding CanRemove}" MinWidth="0" Padding="0" HorizontalAlignment="Center" />
+                                      IsEnabled="{Binding CanRemove}" MinWidth="0" Padding="0" HorizontalAlignment="Center"
+                                      AutomationProperties.Name="{Binding Name}" />
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>

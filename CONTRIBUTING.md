@@ -80,11 +80,12 @@ This section is for the maintainer.
 1. Update `<Version>` in `src/DebloatManager/DebloatManager.csproj` and add a `CHANGELOG.md` entry.
 2. Complete the virtual machine checks above on the `snapshot` branch.
 3. Open a pull request from `snapshot` into `main` and merge it.
-4. Run `installer\build-installer.ps1` from `main`.
-5. Create a GitHub release tagged `v<version>` and attach these files from `publish\`, using exactly these names:
+4. Push a version tag, for example `git tag v1.2.0` and `git push origin v1.2.0`. The Release workflow checks that the tag matches the project version, runs `installer\build-installer.ps1` and creates a GitHub release tagged `v<version>` with these files:
    - `DebloatManagerSetup.msi`
    - `DebloatManagerSetup.msi.sha256`
    - `DebloatManager.exe`
    - `DebloatManager.exe.sha256`
 
 `install.ps1` downloads the first two files from the latest release.
+
+To code sign the release files, add the `SIGN_CERT_BASE64` and `SIGN_CERT_PASSWORD` repository secrets. `SIGN_CERT_BASE64` is a `.pfx` certificate encoded as base64.
