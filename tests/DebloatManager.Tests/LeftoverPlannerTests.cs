@@ -85,7 +85,7 @@ public class LeftoverPlannerTests
     {
         var context = Context(new[] { @"C:\Data\Local\Microsoft\Teams" });
 
-        Assert.Empty(LeftoverPlanner.Plan("Teams", "Microsoft", null, null, context).Where(f => f.CanDelete));
+        Assert.DoesNotContain(LeftoverPlanner.Plan("Teams", "Microsoft", null, null, context), f => f.CanDelete);
     }
 
     [Theory]
